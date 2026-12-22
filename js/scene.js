@@ -9,6 +9,10 @@ export const PALETTE = ['#2F9C95', '#E4A23A', '#4F7CDB', '#D9534F', '#7FB04A', '
 let colorIdx = 0;
 export const nextColor = () => PALETTE[colorIdx++ % PALETTE.length];
 
+// World boxes are asked for many times per edit (panels, status bar, snapping), so the last answer is kept per object
+// and reused until its geometry or placement changes.
+const boxMemo = new WeakMap(); // object -> { render, key, min, max }
+
 class Emitter {
   constructor() { this.l = {}; }
   on(e, f) { (this.l[e] ||= []).push(f); return () => { this.l[e] = this.l[e].filter((x) => x !== f); }; }
@@ -42,7 +46,9 @@ export class Scene extends Emitter {
   matrix(obj) { return trs(obj.pos, obj.rot, obj.scale); }
   worldBox(obj) {
     const e = this.geometry(obj); if (!e) return null;
-    const { min, max } = e.render.bbox; const m = this.matrix(obj);
+    const key = `${obj.pos}|${obj.rot}|${obj.scale}`; const hit = boxMemo.get(obj);
+    if (hit && hit.render === e.render && hit.key === key) return { min: [...hit.min], max: [...hit.max] };
+    const m = this.matrix(obj);
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     // Use the hull of transformed vertices for a tight box when rotated.
     const P = e.render.P; const step = P.length > 30000 ? Math.ceil(P.length / 30000) * 3 : 3;
@@ -52,7 +58,7 @@ export class Scene extends Emitter {
       if (wx < lo[0]) lo[0] = wx; if (wy < lo[1]) lo[1] = wy; if (wz < lo[2]) lo[2] = wz;
       if (wx > hi[0]) hi[0] = wx; if (wy > hi[1]) hi[1] = wy; if (wz > hi[2]) hi[2] = wz;
     }
-    void min; void max;
+    boxMemo.set(obj, { render: e.render, key, min: [...lo], max: [...hi] });
     return { min: lo, max: hi };
   }
   selectionBox(list = this.selected()) {
@@ -62,7 +68,7 @@ export class Scene extends Emitter {
   }
 
   // ------------------------------------------------ history
-  snapshot() { return JSON.stringify({ objects: this.objects.map(strip), name: this.name, settings: this.settings }); }
+  snapshot() { return JSON.stringify({ objects: this.objects.map(bare), name: this.name, settings: this.settings }); }
   restore(snap) {
     const s = JSON.parse(snap); this.objects = s.objects; this.name = s.name; this.settings = s.settings;
     const ids = new Set(this.objects.map((o) => o.id));
@@ -198,11 +204,14 @@ export class Scene extends Emitter {
   }
 }
 
-export function strip(o) {
+/** An object without its private (underscore) fields. Shares its values with the original, so only use it to write JSON. */
+function bare(o) {
   const c = {}; for (const k in o) if (!k.startsWith('_')) c[k] = o[k];
-  if (c.children) c.children = c.children.map(strip);
-  return JSON.parse(JSON.stringify(c));
+  if (c.children) c.children = c.children.map(bare);
+  return c;
 }
+/** The same as an independent deep copy. */
+export function strip(o) { return JSON.parse(JSON.stringify(bare(o))); }
 export function cloneObj(o) { const c = strip(o); const re = (x) => { x.id = uid(); if (x.link) x.link = `${x.link.split("~")[0]}~${uid()}`; (x.children || []).forEach(re); }; re(c); return c; }
 
 function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }

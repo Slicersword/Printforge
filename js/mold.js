@@ -2,10 +2,12 @@
 //  - Two-part rigid mold: block split at the widest point, alignment pins, pour spout, air vents and clamp ears.
 //  - Silicone mold box: walls and floor around the part (a "mold box" you pour silicone into); optionally splits in two.
 //  - Multi-cavity tray: N × M copies of the part sunk into a tray, for ice, chocolate, soap or resin.
-// Plus the full cost calculator (filament, electricity, printer wear, labour, failures and margin).
+// This plugin also installs the other tools: the cost calculator (cost.js), the pattern tool (pattern.js) and the joints.
 import { K, worldManifold, free } from './kernel.js';
 import { h, row, numField } from './ui.js';
-import { MATERIALS } from './printers.js';
+import { openCost } from './cost.js';
+import { install as installPattern } from './pattern.js';
+import './joints.js'; // adds its shapes to the library
 
 function xyzOnly(m) { const np = m.numProp, vp = m.vertProperties; if (np === 3) return new Float32Array(vp); const n = vp.length / np, out = new Float32Array(n * 3); for (let i = 0; i < n; i++) { out[i * 3] = vp[i * np]; out[i * 3 + 1] = vp[i * np + 1]; out[i * 3 + 2] = vp[i * np + 2]; } return out; }
 
@@ -109,19 +111,17 @@ function openMold(app) {
     try { part = worldManifold(src); } catch (e) { info.textContent = `This part can’t be used: ${e.message}`; return; }
     try {
       const res = makeMold(part, o); const made = [];
-      const right = Math.max(...s.objects.map((x) => s.worldBox(x)?.max[0] ?? 0)) + 15;
       s.edit('make mold', () => {
         for (const r of res) {
-          if (r.keepPos) continue; const mesh = r.man.getMesh();
+          const mesh = r.man.getMesh();
           const obj = app.addMesh(`${src.name} · ${r.name}`, xyzOnly(mesh), mesh.triVerts, o.type === 'tray' ? '#7FB3D5' : '#D9D3C7');
           s.objects.push(obj); made.push(obj);
         }
         // find a free spot on the plate for each piece (beside the part when there is room)
         for (const obj of made) { s.objects.splice(s.objects.indexOf(obj), 1); const bb = s.worldBox(obj); const at = app.spawnPoint(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1]); obj.pos = [obj.pos[0] + at[0] - (bb.min[0] + bb.max[0]) / 2, obj.pos[1] + at[1] - (bb.min[1] + bb.max[1]) / 2, obj.pos[2] - bb.min[2]]; s.objects.push(obj); }
-        void right;
         s.selection = new Set(made.map((m) => m.id));
       });
-      res.forEach((r) => { if (!r.keepPos) free(r.man); }); free(part);
+      res.forEach((r) => free(r.man)); free(part);
       s.emit('select'); app.view.fit(); d.close();
       app.toast(`Made ${made.length} mold part${made.length === 1 ? '' : 's'} from ${src.name}.`);
     } catch (e) { info.textContent = `The mold couldn’t be made: ${e.message}`; free(part); }
@@ -131,51 +131,10 @@ function openMold(app) {
   render();
 }
 
-// ---------------------------------------------------------------- cost calculator
-const COST_KEY = 'printforge.cost';
-export function costOf(c) {
-  const filament = c.grams / 1000 * c.spool;
-  const power = c.hours * c.watts / 1000 * c.kwh;
-  const wear = c.hours * (c.printerPrice / Math.max(1, c.printerLife) + c.upkeep);
-  const labour = c.labourMin / 60 * c.rate;
-  const base = filament + power + wear + labour + c.extras;
-  const withFail = base / Math.max(0.01, 1 - c.fail / 100);
-  const price = withFail * (1 + c.margin / 100);
-  return { filament, power, wear, labour, extras: c.extras, failures: withFail - base, cost: withFail, price, profit: price - withFail, perPiece: price / Math.max(1, c.qty) };
-}
-export function openCost(app, est) {
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem(COST_KEY) || '{}'); } catch { /* private mode */ }
-  const mat = MATERIALS[app.scene.settings.material] || MATERIALS.pla;
-  const c = { currency: '$', spool: mat.price, watts: 120, kwh: 0.15, printerPrice: 600, printerLife: 5000, upkeep: 0.05, rate: 15, labourMin: 10, extras: 0, fail: 10, margin: 30, qty: 1, ...saved, grams: est?.grams ? +est.grams.toFixed(1) : (saved.grams || 50), hours: est?.seconds ? +(est.seconds / 3600).toFixed(2) : (saved.hours || 3) };
-  const out = h('div', { class: 'cost-out' });
-  const save = () => { try { const { grams, hours, ...rest } = c; localStorage.setItem(COST_KEY, JSON.stringify(rest)); } catch { /* ignore */ } };
-  const money = (v) => `${c.currency}${v.toFixed(2)}`;
-  const calc = () => {
-    const r = costOf(c); save();
-    out.replaceChildren(
-      ...[['Filament', r.filament], ['Electricity', r.power], ['Printer wear and upkeep', r.wear], ['Your time', r.labour], ['Extras (magnets, inserts, packaging)', r.extras], [`Failed prints (${c.fail}%)`, r.failures]].map(([l, v]) => h('div', { class: 'cost-line' }, h('span', {}, l), h('b', {}, money(v)))),
-      h('div', { class: 'cost-line total' }, h('span', {}, 'Cost to make'), h('b', {}, money(r.cost))),
-      h('div', { class: 'cost-line price' }, h('span', {}, `Selling price (+${c.margin}%)`), h('b', {}, money(r.price))),
-      ...(c.qty > 1 ? [h('div', { class: 'cost-line' }, h('span', {}, `Per piece (${c.qty} in this print)`), h('b', {}, money(r.perPiece)))] : []),
-      h('div', { class: 'cost-line' }, h('span', {}, 'Profit'), h('b', {}, money(r.profit))));
-  };
-  const f = (label, key, opts = {}, unit = '') => row(label, numField(c[key], (v) => { c[key] = v; calc(); }, opts), unit);
-  const sec = (title, ...kids) => h('fieldset', {}, h('legend', {}, title), ...kids);
-  const cur = h('input', { type: 'text', value: c.currency, style: { width: '4em', justifySelf: 'end' }, onkeydown: (e) => e.stopPropagation(), oninput: (e) => { c.currency = e.target.value; calc(); } });
-  const d = app.modal('Cost calculator', h('div', { class: 'cost' },
-    h('div', { class: 'cost-in' },
-      est ? h('p', { class: 'note' }, 'Weight and time come from the print estimate. Change them if your slicer says otherwise.') : h('p', { class: 'note' }, 'Enter the weight and time from your slicer.'),
-      sec('This print', f('Filament used', 'grams', { min: 0, step: 1 }, 'g'), f('Print time', 'hours', { min: 0, step: 0.25 }, 'h'), f('Pieces in this print', 'qty', { min: 1, int: true })),
-      sec('Costs', row('Currency', cur), f('Spool price per kg', 'spool', { min: 0 }), f('Printer power', 'watts', { min: 0 }, 'W'), f('Electricity per kWh', 'kwh', { min: 0, step: 0.01 }),
-        f('Printer price', 'printerPrice', { min: 0 }), f('Printer lifetime', 'printerLife', { min: 100 }, 'h'), f('Upkeep per hour', 'upkeep', { min: 0, step: 0.01 })),
-      sec('Selling', f('Your time', 'labourMin', { min: 0 }, 'min'), f('Hourly rate', 'rate', { min: 0 }), f('Extras', 'extras', { min: 0, step: 0.1 }), f('Failure rate', 'fail', { min: 0, max: 90 }, '%'), f('Profit margin', 'margin', { min: 0, max: 1000 }, '%'))),
-    out), h('div', { class: 'modal-foot' }, h('button', { class: 'btn primary', onclick: () => d.close() }, 'Done')));
-  d.classList.add('wide'); calc();
-}
-
 export function install(app) {
   app.openMold = () => openMold(app);
-  app.openCost = (est) => openCost(app, est);
-  app.addAction({ label: 'Mold generator', group: 'Tools', run: () => openMold(app) });
-  app.addAction({ label: 'Cost calculator', group: 'Tools', run: () => openCost(app, app.lastEstimate) });
+  app.openCost = () => openCost(app);
+  app.addAction({ label: 'Mold generator', group: 'Tools', run: app.openMold });
+  app.addAction({ label: 'Cost calculator', group: 'Tools', run: app.openCost });
+  installPattern(app);
 }

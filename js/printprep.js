@@ -1,7 +1,8 @@
 // Prepare to print: checks, orientation, arrangement, layer preview and estimates.
-import { worldManifold, free, geomKey } from './kernel.js';
+import { worldManifold, localGeometry, free } from './kernel.js';
 import { h, numField, row } from './ui.js';
-import { PRINTERS, MATERIALS, printerById } from './printers.js';
+import { PRINTERS, MATERIALS } from './printers.js';
+import { filamentPrice, rupees } from './cost.js';
 import { mul, fmt, eulerMatrix, eulerFromMatrix } from './math.js';
 
 const LINE_W = 0.42;
@@ -18,7 +19,6 @@ function rotBetween(a, b) {
   m[8] = t * x * z + s * y; m[9] = t * y * z - s * x; m[10] = t * z * z + c;
   return m;
 }
-function applyR(m, v) { return [m[0] * v[0] + m[4] * v[1] + m[8] * v[2], m[1] * v[0] + m[5] * v[1] + m[9] * v[2], m[2] * v[0] + m[6] * v[1] + m[10] * v[2]]; }
 
 /** Faces of a mesh grouped by normal direction: [{n, area}] sorted by area. */
 function flatFaces(man, max = 10) {
@@ -32,20 +32,45 @@ function flatFaces(man, max = 10) {
   }
   return [...groups.values()].sort((a, b) => b.area - a.area).slice(0, max);
 }
+/** Overhang area, plate contact and height after the rotation R. Only heights matter, so only the z row of R is used. */
 function overhangOf(P, np, T, R, cosLimit) {
-  // returns overhang area and lowest z after rotation R
-  let minZ = Infinity; for (let i = 0; i < P.length; i += np) { const z = R[2] * P[i] + R[6] * P[i + 1] + R[10] * P[i + 2]; if (z < minZ) minZ = z; }
+  const r0 = R[2], r1 = R[6], r2 = R[10];
+  let minZ = Infinity; for (let i = 0; i < P.length; i += np) { const z = r0 * P[i] + r1 * P[i + 1] + r2 * P[i + 2]; if (z < minZ) minZ = z; }
   let area = 0, contact = 0, maxZ = -Infinity;
   for (let f = 0; f < T.length; f += 3) {
-    const pa = applyR(R, [P[T[f] * np], P[T[f] * np + 1], P[T[f] * np + 2]]), pb = applyR(R, [P[T[f + 1] * np], P[T[f + 1] * np + 1], P[T[f + 1] * np + 2]]), pc = applyR(R, [P[T[f + 2] * np], P[T[f + 2] * np + 1], P[T[f + 2] * np + 2]]);
-    const ux = pb[0] - pa[0], uy = pb[1] - pa[1], uz = pb[2] - pa[2], vx = pc[0] - pa[0], vy = pc[1] - pa[1], vz = pc[2] - pa[2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const L = Math.hypot(nx, ny, nz); if (L < 1e-12) continue;
-    maxZ = Math.max(maxZ, pa[2], pb[2], pc[2]);
-    const lowest = Math.max(pa[2], pb[2], pc[2]) - minZ;
-    if (lowest < 0.15) { if (nz / L < -0.99) contact += L / 2; continue; }
-    if (-nz / L > cosLimit) area += L / 2;
+    const a = T[f] * np, b = T[f + 1] * np, c = T[f + 2] * np;
+    const ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[b], by = P[b + 1], bz = P[b + 2], cx = P[c], cy = P[c + 1], cz = P[c + 2];
+    const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const L = Math.sqrt(nx * nx + ny * ny + nz * nz); if (L < 1e-12) continue;
+    const top = Math.max(r0 * ax + r1 * ay + r2 * az, r0 * bx + r1 * by + r2 * bz, r0 * cx + r1 * cy + r2 * cz); if (top > maxZ) maxZ = top;
+    const up = (r0 * nx + r1 * ny + r2 * nz) / L;
+    if (top - minZ < 0.15) { if (up < -0.99) contact += L / 2; continue; }
+    if (-up > cosLimit) area += L / 2;
   }
   return { area, contact, height: maxZ - minZ };
+}
+const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+// Checking a part is the slow bit (slices, offsets, every triangle), so results are kept per geometry and placement:
+// changing one part, or the infill, doesn't check all the others again.
+const checked = new WeakMap(); // geometry entry -> Map(placement -> result)
+function checkPart(o, overhang) {
+  const entry = localGeometry(o); let byPlace = checked.get(entry); if (!byPlace) checked.set(entry, byPlace = new Map());
+  const key = `${o.pos}|${o.rot}|${o.scale}|${overhang}`; const hit = byPlace.get(key); if (hit) return hit;
+  const man = worldManifold(o); const b = man.boundingBox(); const vol = man.volume(), area = man.surfaceArea(); const m = man.getMesh();
+  const oh = overhangOf(m.vertProperties, m.numProp, m.triVerts, IDENTITY, Math.cos((90 - overhang) * Math.PI / 180));
+  let contact = 0; try { const cs = man.slice(Math.min(b.max[2] - 0.01, b.min[2] + 0.1)); contact = cs.area(); free(cs); } catch { /* ignore */ }
+  let thin = false;
+  try {
+    for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      const z = b.min[2] + (b.max[2] - b.min[2]) * f; const cs = man.slice(z); const a0 = cs.area(); if (a0 <= 0) { free(cs); continue; }
+      const inner = cs.offset(-LINE_W / 2, 'Round'), op = inner.offset(LINE_W / 2, 'Round'); const lost = 1 - op.area() / a0; free(cs); free(inner); free(op);
+      if (lost > 0.04) { thin = true; break; }
+    }
+  } catch { /* offset may fail on degenerate slices */ }
+  free(man);
+  const res = { b, vol, area, overhang: oh.area, contact, thin }; if (byPlace.size > 60) byPlace.clear(); byPlace.set(key, res);
+  return res;
 }
 
 export function install(app) {
@@ -55,26 +80,12 @@ export function install(app) {
   // ---------------------------------------------------------- analysis
   function analyse() {
     const s = app.scene; const set = settings(); const bed = app.view.r.bed; const res = { parts: [], checks: [], volume: 0, area: 0, maxZ: 0 };
-    const cosLimit = Math.cos((90 - set.overhang) * Math.PI / 180);
     for (const o of s.objects) {
       if (o.visible === false || o.hole) continue;
       if (o._error) { res.checks.push({ level: 'bad', text: `${o.name}: ${o._error}` }); continue; }
-      let man; try { man = worldManifold(o); } catch (e) { res.checks.push({ level: 'bad', text: `${o.name}: ${e.message}` }); continue; }
-      const b = man.boundingBox(); const vol = man.volume(), area = man.surfaceArea();
-      const m = man.getMesh(); const I = new Float64Array(16); I[0] = I[5] = I[10] = I[15] = 1;
-      const oh = overhangOf(m.vertProperties, m.numProp, m.triVerts, I, cosLimit);
-      let contact = 0; try { const cs = man.slice(Math.min(b.max[2] - 0.01, b.min[2] + 0.1)); contact = cs.area(); free(cs); } catch { /* ignore */ }
-      let thin = false;
-      try {
-        for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
-          const z = b.min[2] + (b.max[2] - b.min[2]) * f; const cs = man.slice(z); const a0 = cs.area(); if (a0 <= 0) { free(cs); continue; }
-          const op = cs.offset(-LINE_W / 2, 'Round').offset(LINE_W / 2, 'Round'); const lost = 1 - op.area() / a0; free(cs); free(op);
-          if (lost > 0.04) { thin = true; break; }
-        }
-      } catch { /* offset may fail on degenerate slices */ }
-      res.parts.push({ o, b, vol, area, overhang: oh.area, contact, thin, genus: man.genus() });
-      res.volume += vol; res.area += area; res.maxZ = Math.max(res.maxZ, b.max[2]);
-      free(man);
+      let info; try { info = checkPart(o, set.overhang); } catch (e) { res.checks.push({ level: 'bad', text: `${o.name}: ${e.message}` }); continue; }
+      res.parts.push({ o, ...info });
+      res.volume += info.vol; res.area += info.area; res.maxZ = Math.max(res.maxZ, info.b.max[2]);
     }
     const half = [bed.w / 2, bed.d / 2];
     const out = res.parts.filter(({ b }) => b.min[0] < -half[0] - 0.01 || b.max[0] > half[0] + 0.01 || b.min[1] < -half[1] - 0.01 || b.max[1] > half[1] + 0.01 || b.max[2] > bed.h + 0.01);
@@ -90,7 +101,6 @@ export function install(app) {
     if (tall.length) res.checks.push({ level: 'warn', text: `${names(tall)} ${tall.length > 1 ? 'are' : 'is'} tall and narrow and may wobble. Consider laying it down.` });
     const loose = s.objects.filter((o) => o.hole && o.visible !== false).length;
     if (loose) res.checks.push({ level: 'warn', text: `${loose} hole${loose > 1 ? 's are' : ' is'} not grouped with a solid, so nothing is cut. Group them in Design.` });
-    const many = res.parts.filter((p) => p.genus < 0); void many;
     if (!res.checks.length) res.checks.push({ level: 'ok', text: 'Everything fits, sits on the plate and has no steep overhangs.' });
     // estimate
     const mat = MATERIALS[set.material] || MATERIALS.pla; const shellT = set.walls * LINE_W;
@@ -98,7 +108,7 @@ export function install(app) {
     const used = shell + infill; const grams = used / 1000 * mat.density; const meters = used / (Math.PI * 0.875 * 0.875) / 1000;
     const layers = Math.ceil(res.maxZ / set.layer); const flow = 11 * mat.speed * (set.layer / 0.2);
     const seconds = used / Math.max(1, flow) + layers * 4 + (res.parts.length ? 180 : 0);
-    res.est = { grams, meters, seconds, cost: grams / 1000 * mat.price, layers }; app.lastEstimate = res.est;
+    res.est = { grams, meters, seconds, layers }; app.lastEstimate = res.est;
     st.results = res; return res;
   }
   const names = (list) => { const n = list.map((p) => `“${p.o.name}”`); return n.length > 2 ? `${n.slice(0, 2).join(', ')} and ${n.length - 2} more` : n.join(' and '); };
@@ -128,14 +138,13 @@ export function install(app) {
           const score = r.area + r.height * 1.5 - Math.min(r.contact, 400) * 0.6;
           if (!best || score < best.score - 1e-6) best = { R, score, n };
         }
-        const cur = overhangOf(m.vertProperties, m.numProp, m.triVerts, rotBetween([0, 0, -1], [0, 0, -1]), cosLimit);
+        const cur = overhangOf(m.vertProperties, m.numProp, m.triVerts, IDENTITY, cosLimit);
         const curScore = cur.area + cur.height * 1.5 - Math.min(cur.contact, 400) * 0.6;
         if (best && best.score < curScore - 1) { rotateWorld(o, best.R); changed++; }
       }
     });
     app.toast(changed ? `Re-oriented ${changed} part${changed > 1 ? 's' : ''} for fewer overhangs` : 'Already in the best orientation found');
   }
-  app.arrange = () => arrange();
   function arrange() {
     const s = app.scene; const bed = app.view.r.bed; const gap = 6; const list = s.objects.filter((o) => o.visible !== false && !o.hole);
     const items = list.map((o) => ({ o, b: s.worldBox(o) })).filter((x) => x.b).map((x) => ({ ...x, w: x.b.max[0] - x.b.min[0], d: x.b.max[1] - x.b.min[1] })).sort((a, b) => b.d - a.d || b.w - a.w);
@@ -151,8 +160,8 @@ export function install(app) {
   // ---------------------------------------------------------- panel
   function render() { if (app.mode === 'prepare') app.refresh(); }
   app.prepPanel = () => {
-    const s = app.scene; const set = settings(); const r = st.results || analyse(); const e = r.est;
-    const time = e.seconds >= 3600 ? `${Math.floor(e.seconds / 3600)} h ${String(Math.round((e.seconds % 3600) / 60)).padStart(2, '0')} m` : `${Math.max(1, Math.round(e.seconds / 60))} min`;
+    const s = app.scene; const set = settings(); const r = st.results || analyse(); const e = r.est; const price = filamentPrice(set.material);
+    const mins = Math.max(1, Math.round(e.seconds / 60)); const time = mins >= 60 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} m` : `${mins} min`;
     const target = s.selection.size ? s.selected().filter((o) => !o.hole) : s.objects.filter((o) => o.visible !== false && !o.hole);
     const upd = (k, v) => { s.edit('print settings', () => { set[k] = v; }); };
     const printerSel = h('select', { 'aria-label': 'Printer', onchange: (ev) => { s.edit('printer', () => { set.printer = ev.target.value; }); app.applyPrinter(); app.view.fit(); } },
@@ -163,10 +172,10 @@ export function install(app) {
       h('div', { class: 'stat-grid' },
         h('div', { class: 'stat' }, h('b', {}, `${fmt(e.grams, 0)} g`), h('span', {}, `${MATERIALS[set.material].label}, ${fmt(e.meters, 1)} m`)),
         h('div', { class: 'stat' }, h('b', {}, `≈ ${time}`), h('span', {}, `${e.layers} layers`)),
-        h('div', { class: 'stat' }, h('b', {}, `${fmt(e.cost, 2)}`), h('span', {}, `filament cost at ${MATERIALS[set.material].price}/kg`)),
+        h('div', { class: 'stat' }, h('b', {}, rupees(e.grams / 1000 * price)), h('span', {}, `filament at ₹${fmt(price, 2)}/kg`)),
         h('div', { class: 'stat' }, h('b', {}, String(r.parts.length)), h('span', {}, r.parts.length === 1 ? 'part' : 'parts'))),
       h('p', { class: 'note' }, 'A rough estimate from volume, walls and infill. Your slicer gives the final numbers.'),
-      app.openCost ? h('button', { class: 'btn', style: { width: '100%' }, onclick: () => app.openCost(e) }, 'Cost calculator: price with power, wear and time…') : null,
+      h('button', { class: 'btn', style: { width: '100%' }, onclick: () => app.openCost?.() }, 'Work out the selling price (₹)…'),
       h('fieldset', {}, h('legend', {}, 'Print check'), h('ul', { class: 'check-list' }, ...r.checks.map((c) => h('li', { class: c.level }, h('span', { class: 'dot' }), h('span', {}, c.text, h('br'), fixBtn(c)))))),
       h('fieldset', {}, h('legend', {}, s.selection.size ? `Selected (${target.length})` : 'All parts'),
         h('div', { class: 'actions' },
@@ -207,5 +216,4 @@ export function install(app) {
   app.on('mode', (m) => { if (m === 'prepare') { st.results = null; analyse(); updateLayerBar(); } else { app.view.r.clipZ = 1e9; } });
   app.on('change', schedule);
   app.prepAnalyse = analyse; app.layFlat = layFlat; app.autoOrient = autoOrient; app.arrange = arrange;
-  void geomKey;
 }

@@ -4,15 +4,15 @@ Design parts for 3D printing in your browser. Put shapes on the plate, cut holes
 
 No account, no install, no build step. It is plain HTML, CSS and JavaScript plus the Manifold geometry engine (WebAssembly), so it runs from GitHub Pages or any static web host, and keeps working offline once loaded.
 
-**Live app:** `https://<your-user>.github.io/<this-repo>/` (after the one-time setup below)
+**Live app:** https://slicersword.github.io/Printforge/
 
-## Put it online with GitHub Pages
+## Put your own copy online with GitHub Pages
 
-1. Create a new repository on GitHub and upload everything in this folder to it, keeping the folder structure (the `.github` folder too).
-2. In the repository, open **Settings → Pages**, and under **Build and deployment → Source** choose **GitHub Actions**.
-3. Push to `main` (or run the "Deploy to GitHub Pages" workflow from the **Actions** tab). After a minute the app is at `https://<your-user>.github.io/<repo>/`.
+1. Fork this repository, or create a new one and upload everything in this folder, keeping the folder structure.
+2. In the repository, open **Settings → Pages**, and under **Build and deployment** choose **Deploy from a branch → main → / (root)**.
+3. After a minute the app is at `https://<user>.github.io/<repo>/`. Every later commit to `main` updates it.
 
-Prefer not to use Actions? Choose **Deploy from a branch → main → / (root)** instead. The `.nojekyll` file is already there so every file is served as-is.
+The app opens from a saved copy so it starts fast, and fetches changes in the background. After an update, reload once or twice to see it. When you publish a change, raise the number in `CACHE` at the top of `sw.js`.
 
 ### Run it on your own computer
 
@@ -31,6 +31,8 @@ Any static server works (`npx serve`, nginx, Caddy, IIS).
 ### Design
 - **Shapes**: box (with rounded edges), cylinder (with top chamfer), sphere, half sphere, cone, tube, torus, wedge, pyramid, polygon, star, heart, slot, and **text** in any installed font.
 - **Holes and hardware**: screw holes M2–M8 with counterbore or countersink, nut traps, heat-set insert holes, teardrop holes that print without supports, and vent grids (round, hex, square, slot).
+- **Joints and mechanical** (Shapes tab): dovetail and matching socket, print-in-place hinge, corner bracket with ribs, wall hook, gear rack for the spur gear, threaded holes M6–M24 for the printed bolt, and keyhole slots for hanging parts on a screw.
+- **Pattern** (`P`): repeat the selected parts or holes in a grid (X, Y and Z) or around a circle.
 - **Solids and holes**: turn any shape into a hole, select it with a solid, and **Group** to cut. Ungroup to edit again.
 - **Move, Rotate, Scale and Lay on face** (as in Bambu Studio): pick a tool from the bar at the top-left of the view or press `M`, `R`, `S` or `F`.
   - **Move**: drag a coloured arrow (red X, green Y, blue Z), or drag the part across the plate. Snaps to the grid; Shift snaps to 10 mm; Ctrl moves freely.
@@ -65,7 +67,16 @@ Helpers: `box`, `cyl`, `cone`, `ball`, `gear`, `thread`, `rect`, `circle`, `poly
 - **Print check**: fits the build volume, sits on the plate, first-layer contact, overhang area, walls thinner than one line, tall and narrow parts, holes left ungrouped.
 - **Lay flat** (largest flat face down), **Auto-orient** (fewest overhangs), **Auto-arrange** (packs the plate).
 - **Overhang view** in red, with an adjustable angle, and a **layer slider** that cuts the model at any layer.
-- **Estimates**: weight, filament length, time and cost for PLA, PETG, ABS, ASA, TPU, nylon or PC, with your layer height, walls and infill.
+- **Estimates**: weight, filament length, time and filament cost in rupees for PLA, PETG, ABS, ASA, TPU, nylon or PC, with your layer height, walls and infill.
+
+### Cost calculator (₹)
+Open it with **Cost** in the top bar.
+- **Print and material**: print time in hours and minutes, weight, pieces, material, price per kg and waste. Weight and time are filled in from the plate, or from the slicer's notes when a G-code file is open.
+- **Electricity**: choose your printer model to fill in its average power, set your rate per unit, and see the units used and their cost. The wattages are rough averages for PLA. If you have a plug-in power meter, type your own reading; it is remembered for that printer.
+- **Labour**, printer wear, upkeep, extras and failed prints.
+- **Profit slider**, 0–200% on top of the cost: a print that costs ₹100 sells for ₹140 at 40%.
+
+The starting prices and rates are examples. Yours are saved in your browser.
 
 ### Image and text tools (Image tab)
 - **Stencil**: your image or text cut out of a plate, with bridges added automatically so the middles of O, A, R and so on don't fall out.
@@ -111,7 +122,6 @@ Drag the edge of the left or right panel to make it wider or narrower (double-cl
 - **LED strip channel**: sized to your strip, with a snap-in diffuser (a cover with two flexible legs whose barbs click into grooves in the walls), end caps (plain or with a cable exit), 45° mitres for corners, M3 mounting holes and joiners for runs longer than your bed. The channel, diffuser, caps and joiner are separate linked objects: change a setting on one and the others follow, and each keeps its own colour.
 - **Mold generator** (select a part, then Studio tab → Tools or Ctrl K): a two-part rigid mold split at the widest point with alignment pins, pour spout, air vents and clamp ears; a silicone mold box (optionally split in two); or a multi-cavity tray for ice, chocolate or soap.
 - **Gridfinity baseplate for a drawer**: type the drawer size; you get as many 42 mm cells as fit, padding to fill the drawer, optional magnet holes, split into pieces that fit your bed.
-- **Cost calculator**: filament, electricity, printer wear and upkeep, your time, extras, failed prints and profit margin, with the weight and time filled in from Prepare to print.
 - **Vase waves**: the vase generator can now ripple up the side as well as twist.
 
 ### Models tab (more ideas from usestl.com)
@@ -166,6 +176,7 @@ Unfolded projection (the pattern runs on around the sides), 33 patterns, smooth-
 | Orbit / pan / zoom | left-drag empty space or right-drag / middle-drag / scroll |
 | Move / Rotate / Scale / Lay on face | M / R / S / F |
 | Cut / Mesh boolean / Measure | C / B / U |
+| Pattern (grid or circle) | P |
 | Hole ↔ solid | H |
 | Group / ungroup | Ctrl G / Ctrl Shift G |
 | Duplicate | Ctrl D, or Alt-drag |
@@ -175,7 +186,7 @@ Unfolded projection (the pattern runs on around the sides), 33 patterns, smooth-
 | Search every tool | Ctrl K (⌘K on Mac) |
 | Section view / focus / hide library / hide properties | X / \\ / [ / ] |
 | Actions menu | right-click, or Shift F10 |
-| Views | 7 top, 1 front, 3 right, 0 iso, 5 perspective/orthographic, Z fit |
+| Views | 1 front, 2 back, 3 right, 4 left, 5 top, 6 bottom, 7 iso, 9 perspective/orthographic, Z fit |
 | Save / open / export STL | Ctrl S / Ctrl O / Ctrl E |
 
 ## Project layout
@@ -183,6 +194,7 @@ Unfolded projection (the pattern runs on around the sides), 33 patterns, smooth-
 ```
 index.html              page shell
 css/app.css             styles (light and dark)
+css/extras.css          cost calculator and panel cards
 js/main.js              app controller, commands, shortcuts, files
 js/kernel.js            Manifold wrapper, geometry cache, render meshes
 js/scene.js             document model, groups, undo history, project files
@@ -190,11 +202,14 @@ js/renderer.js          WebGL2 renderer (plate, meshes, holes, overhangs, layer 
 js/viewport.js          picking, dragging, camera, measuring
 js/ui.js                panels and inspector
 js/shapes.js            shape library and print hardware
+js/joints.js            dovetails, hinge, bracket, hook, rack, threaded hole, keyhole
+js/pattern.js           grid and circle patterns
 js/generators.js        enclosure, gear, Gridfinity, threads, vase, knob, clip, tag
 js/sketch.js            sketch editor, extrude and revolve
 js/textshape.js         text and image tracing
 js/script.js            code models
 js/printprep.js         print checks, orientation, arrangement, estimates
+js/cost.js              cost calculator in rupees
 js/gcode.js             G-code reader and layer preview
 js/palette.js           Ctrl K command search
 js/makers.js            stencil, cookie cutter, badge, lithophane, relief
@@ -204,14 +219,14 @@ js/storage.js           autosave and recovery versions (IndexedDB)
 js/printlink.js         send to OctoPrint / Moonraker
 js/qr.js                QR code encoder
 js/studio.js            Layer Studio (layers, QR, icons, keychains)
-js/mold.js              mold generator and cost calculator
+js/mold.js              mold generator; also installs the cost, pattern and joint tools
 js/models.js            lithophane letter, carabiner, folding box, planter, vent grille, make many
 js/texture.js           Texture an STL (displacement textures)
 js/templates.js         ParamaCraft-style templates with sliders
 js/io.js                STL, OBJ, 3MF and ZIP read/write
-js/printers.js          printer and material presets
+js/printers.js          printer and material presets, power draw and starting prices
 vendor/                 Manifold (Apache-2.0)
-sw.js                   offline cache
+sw.js                   offline cache and fast start
 ```
 
 To add a shape, call `defineShape(kind, { label, category, params, build })` in `js/shapes.js`; the library button, inspector controls, undo and export come for free. `build` receives the parameter values and the Manifold API and returns a solid.
@@ -225,6 +240,7 @@ PrintForge is new code. It brings together workflows from these open-source proj
 - **PaliCAD**, **Extrudo**, **QymCAD** and **SolidCraft**: sketch → extrude/revolve modelling with exact dimensions; the mounting-plate example follows the PaliCAD getting-started guide
 - **Forgent3D**: models written as code with editable parameters
 - **Bambu Studio**: plate, auto-arrange, lay flat, auto-orient, overhang view and layer preview
+- **[BOSL2](https://github.com/BelfrySCAD/BOSL2)**, **[Genstrio](https://github.com/TechnikWeber/Genstrio)** and **[Extrudo](https://github.com/zoltanf/extrudo)**: dovetails, print-in-place hinges, brackets, hooks, racks, threaded holes and patterns
 
 No source code was copied from those projects; several of them are AGPL or GPL licensed. Printer build volumes are public manufacturer specifications.
 
