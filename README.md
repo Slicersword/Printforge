@@ -47,6 +47,15 @@ Any static server works (`npx serve`, nginx, Caddy, IIS).
 ### Generators
 Electronics enclosure (lip or screw lid, PCB standoffs, USB-C/Micro-USB/DC-jack cut-outs, vents), spur gear (straight, helical or herringbone involute teeth), Gridfinity-style bin, bolt and nut with real helical threads, vase for spiral/vase mode, knob with D-shaft, cable clip, and name tag/keyring. Every value stays editable afterwards.
 
+### Enclosure Pro (Parts tab)
+A fuller electronics enclosure, ported from [Easy Enclosure](https://github.com/bruceborrett/easy-enclosure) (MIT) to PrintForge's geometry engine, with extras added.
+- **Lid**: corner screws, snap-fit clips with no screws (4, 6 or 8), both together, or a push-fit lip. Screw sizes M2 to M8 come from the library table; the base takes self-tapping, heat-set insert, hex-nut-pocket or through holes, and the lid a plain hole, counterbore or countersink.
+- **Openings** on any of the six faces: round, square, rectangular or double-D, with presets for USB-C, Micro-USB, USB-A and B, HDMI, RJ45, SD cards, DC jacks, LEDs, buttons, antennas and cable glands.
+- **Circuit board**: standoffs with a rounded root so they don't shear off, on the floor, lid or walls, with patterns for the Raspberry Pi 3/4/5, Pi Zero and Arduino Uno that also size the box.
+- **Waterproof** seal channel with a seal to print in TPU, **wall-mount ears**, **35 mm DIN rail clips**, **cable clamps** with ribbed straps, **inner walls**, and chamfers on the bed side and the lid lip.
+- Use **Edit** in the right panel for openings, board, walls and clamps. The seal, DIN clips and clamp straps are one more part, added from that editor.
+- Not ported yet: the board collision preview, STEP export and inch units (number fields do take `*inch`).
+
 ### Sketch
 Draw rectangles, circles, polygons, slots and outlines on a grid, typing exact sizes. Shapes inside other shapes become holes. Repeat a shape in a grid or a circle, mirror it, then **extrude** (with taper and twist) or **revolve**. Double-click a sketch on the plate to edit it again. **Trace an image or logo** (PNG, JPG, SVG) to turn it into a solid.
 
@@ -194,7 +203,7 @@ Unfolded projection (the pattern runs on around the sides), 33 patterns, smooth-
 ```
 index.html              page shell
 css/app.css             styles (light and dark)
-css/extras.css          cost calculator and panel cards
+css/extras.css          cost calculator, enclosure editor and panel cards
 js/main.js              app controller, commands, shortcuts, files
 js/kernel.js            Manifold wrapper, geometry cache, render meshes
 js/scene.js             document model, groups, undo history, project files
@@ -204,6 +213,7 @@ js/ui.js                panels and inspector
 js/shapes.js            shape library and print hardware
 js/joints.js            dovetails, hinge, bracket, hook, rack, threaded hole, keyhole
 js/pattern.js           grid and circle patterns
+js/enclosure.js         Enclosure Pro (a port of Easy Enclosure) and its editor
 js/generators.js        enclosure, gear, Gridfinity, threads, vase, knob, clip, tag
 js/sketch.js            sketch editor, extrude and revolve
 js/textshape.js         text and image tracing
@@ -219,7 +229,7 @@ js/storage.js           autosave and recovery versions (IndexedDB)
 js/printlink.js         send to OctoPrint / Moonraker
 js/qr.js                QR code encoder
 js/studio.js            Layer Studio (layers, QR, icons, keychains)
-js/mold.js              mold generator; also installs the cost, pattern and joint tools
+js/mold.js              mold generator; also installs the cost, pattern, joint and enclosure tools
 js/models.js            lithophane letter, carabiner, folding box, planter, vent grille, make many
 js/texture.js           Texture an STL (displacement textures)
 js/templates.js         ParamaCraft-style templates with sliders
@@ -227,33 +237,36 @@ js/io.js                STL, OBJ, 3MF and ZIP read/write
 js/printers.js          printer and material presets, power draw and starting prices
 vendor/                 Manifold (Apache-2.0)
 sw.js                   offline cache and fast start
+THIRD-PARTY-NOTICES.md  licence notices for code taken from other projects
 ```
 
 To add a shape, call `defineShape(kind, { label, category, params, build })` in `js/shapes.js`; the library button, inspector controls, undo and export come for free. `build` receives the parameter values and the Manifold API and returns a solid.
 
-## Where the ideas come from
+## Where the ideas and code come from
 
-PrintForge is new code. It brings together workflows from these open-source projects:
+Most of PrintForge is new code. It brings together workflows from these open-source projects:
 
 - **layerling** and **Tinkercad**-style editing: shapes and holes, grouping, hole patterns, printer presets, overhang and print estimates
-- **Easy Enclosure**: the parametric electronics enclosure
 - **PaliCAD**, **Extrudo**, **QymCAD** and **SolidCraft**: sketch → extrude/revolve modelling with exact dimensions; the mounting-plate example follows the PaliCAD getting-started guide
 - **Forgent3D**: models written as code with editable parameters
 - **Bambu Studio**: plate, auto-arrange, lay flat, auto-orient, overhang view and layer preview
 - **[BOSL2](https://github.com/BelfrySCAD/BOSL2)**, **[Genstrio](https://github.com/TechnikWeber/Genstrio)** and **[Extrudo](https://github.com/zoltanf/extrudo)**: dovetails, print-in-place hinges, brackets, hooks, racks, threaded holes and patterns
 
-No source code was copied from those projects; several of them are AGPL or GPL licensed. Printer build volumes are public manufacturer specifications.
+No source code was copied from those projects; several of them are AGPL or GPL licensed.
 
-See `docs/OPEN-SOURCE.md` for open-source projects worth building on next, with their licences.
+**One exception: [Easy Enclosure](https://github.com/bruceborrett/easy-enclosure)** by Bruce Borrett is MIT licensed, and **Enclosure Pro** (`js/enclosure.js`) is a port of its enclosure geometry, rewritten from JSCAD to Manifold with additions. Its copyright notice and licence text are in `THIRD-PARTY-NOTICES.md`.
+
+Printer build volumes are public manufacturer specifications. See `docs/OPEN-SOURCE.md` for open-source projects worth building on next, with their licences.
 
 ## Limits
 
 - Geometry is mesh-based (Manifold), not a B-rep kernel, so STEP export and true edge fillets aren't available. Rounded boxes, chamfered cylinders and the generators cover common cases.
 - Estimates are approximate; your slicer gives the real numbers.
+- Enclosure Pro was ported by reading the original and has not been test-printed. Print a small test of the lid fit, the snap-fit clips and the seal before a long print.
 - Send to printer was written against the OctoPrint and Moonraker documentation but hasn't been tested on a real printer yet.
 - PrintForge doesn't slice yet. Use your slicer, then check the result in G-code preview.
 - Text uses the fonts on the device you're using. Use **Freeze as mesh** to keep text identical across computers.
 
 ## Licence
 
-MIT, see `LICENSE`. The Manifold library in `vendor/` is Apache-2.0, see `vendor/LICENSE-manifold.txt`.
+MIT, see `LICENSE`. Code taken from other projects keeps its own notice: see `THIRD-PARTY-NOTICES.md`. The Manifold library in `vendor/` is Apache-2.0, see `vendor/LICENSE-manifold.txt`.

@@ -2,11 +2,13 @@
 //  - Two-part rigid mold: block split at the widest point, alignment pins, pour spout, air vents and clamp ears.
 //  - Silicone mold box: walls and floor around the part (a "mold box" you pour silicone into); optionally splits in two.
 //  - Multi-cavity tray: N × M copies of the part sunk into a tray, for ice, chocolate, soap or resin.
-// This plugin also installs the other tools: the cost calculator (cost.js), the pattern tool (pattern.js) and the joints.
+// This plugin also installs the other tools: the cost calculator (cost.js), the pattern tool (pattern.js), the joints
+// and Enclosure Pro (enclosure.js).
 import { K, worldManifold, free } from './kernel.js';
 import { h, row, numField } from './ui.js';
 import { openCost } from './cost.js';
 import { install as installPattern } from './pattern.js';
+import { install as installEnclosure } from './enclosure.js';
 import './joints.js'; // adds its shapes to the library
 
 function xyzOnly(m) { const np = m.numProp, vp = m.vertProperties; if (np === 3) return new Float32Array(vp); const n = vp.length / np, out = new Float32Array(n * 3); for (let i = 0; i < n; i++) { out[i * 3] = vp[i * np]; out[i * 3 + 1] = vp[i * np + 1]; out[i * 3 + 2] = vp[i * np + 2]; } return out; }
@@ -137,4 +139,5 @@ export function install(app) {
   app.addAction({ label: 'Mold generator', group: 'Tools', run: app.openMold });
   app.addAction({ label: 'Cost calculator', group: 'Tools', run: app.openCost });
   installPattern(app);
+  installEnclosure(app);
 }

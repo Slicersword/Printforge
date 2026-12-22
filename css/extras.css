@@ -54,3 +54,17 @@
 .cq-total { display: flex; flex-direction: column; gap: 2px; border-radius: 10px; padding: 14px; background: var(--accent); color: var(--accent-ink); }
 .cq-total strong { font: 600 30px/1.15 var(--font-num); overflow-wrap: anywhere; }
 @media (max-width: 760px) { .cq { grid-template-columns: 1fr; } .cq-out { position: static; } }
+
+/* ---- Enclosure Pro editor */
+.modal.ep-modal { width: min(900px, calc(100vw - 24px)); }
+.ep-tabs { margin-bottom: 12px; }
+.ep-list { display: flex; flex-direction: column; gap: 10px; }
+.ep-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ep-bar select { width: auto; min-width: 190px; }
+.ep-card { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px 12px; align-items: end; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.ep-f { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; color: var(--muted); }
+.ep-f select { background: var(--panel); border-radius: 8px; padding: 6px 7px; }
+.ep-f input[type=text] { background: var(--panel); }
+.ep-chk { flex-direction: row; align-items: center; gap: 8px; align-self: center; }
+.ep-del { justify-self: end; }
+.note.result { color: var(--ink); }

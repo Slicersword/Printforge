@@ -2,12 +2,13 @@
 
 PrintForge is MIT licensed, so it can only include code from projects with compatible licences (MIT, BSD, Apache-2.0, ISC, zlib). GPL and AGPL projects are fine to learn from and to link to, but copying their code would force the whole app under the same licence.
 
-Checked November 2026. Always read a project's LICENSE file before copying anything.
+Checked November 2026. Always read a project's LICENSE file before copying anything. When MIT code is used, keep its copyright notice: see `THIRD-PARTY-NOTICES.md`.
 
 ## Safe to include (permissive licences)
 
 | Project | Licence | What it would add | Notes |
 |---|---|---|---|
+| [bruceborrett/easy-enclosure](https://github.com/bruceborrett/easy-enclosure) (Easy Enclosure) | MIT | Parametric electronics enclosure: snap-fit and screwed lids, waterproof seal, PCB standoffs, wall ears, DIN rail clip, cable clamps | **Already ported** as Enclosure Pro (`js/enclosure.js`), rewritten from JSCAD to Manifold. Its notice is in `THIRD-PARTY-NOTICES.md`. Not yet ported: the PCB collision preview, STEP export and inch units. |
 | [GridSpace/grid-apps](https://github.com/GridSpace/grid-apps) (Kiri:Moto, Mesh:Tool) | MIT | A real slicer in the browser (FDM, plus CNC and laser), mesh repair | The biggest win. It offers a web-worker slicing engine and an iframe messaging API, so PrintForge could send a model to it and get G-code back for the G-code preview. |
 | [Manifold](https://github.com/elalish/manifold) | Apache-2.0 | Geometry engine | Already used by PrintForge. Newer versions add faster booleans, smoothing and minkowski sums. |
 | [gcode-preview](https://www.npmjs.com/package/gcode-preview) | MIT | G-code rendering with tube-shaped extrusions | PrintForge has its own lighter viewer; this one draws thicker, shaded lines if you want a closer look. Uses three.js. |
@@ -19,10 +20,12 @@ Checked November 2026. Always read a project's LICENSE file before copying anyth
 
 | Project | Licence | Why look at it |
 |---|---|---|
+| [Genstrio](https://github.com/TechnikWeber/Genstrio) | AGPL-3.0 | Enclosure templates for Raspberry Pi, Arduino and ESP32 boards, connector cut-outs, hinged and twist-lock lids, battery trays, fan guards. |
 | [replicad](https://npmjs.org/package/replicad) | AGPL-3.0 | Clean API for sketch, extrude, fillet and shell on OpenCascade. |
 | [Chili3D](https://github.com/xiangechen/chili3d) | AGPL-3.0 | Browser B-rep CAD with sketching, fillets, STEP and IGES. |
+| [Extrudo](https://github.com/zoltanf/extrudo) | GPL-3.0 | Parametric CAD with a timeline, assemblies, drawings and a customizer. |
 | OrcaSlicer, Bambu Studio, PrusaSlicer, Cura | AGPL-3.0 / GPL | Feature names, colours and print-check ideas. |
-| PaliCAD, QymCAD, Extrudo, SolidCraft, Forgent3D, layerling, Easy Enclosure | various | The projects PrintForge's workflows came from. |
+| PaliCAD, QymCAD, SolidCraft, Forgent3D, layerling | various | The projects PrintForge's workflows came from. |
 
 ## Image and text tools (researched November 2026)
 
@@ -48,6 +51,7 @@ PrintForge now has its own stencil, cookie cutter, badge, lithophane and relief 
 6. **Text along a curve and on cylinders** (mug-style labels).
 7. **Hollow with drain holes** for resin prints, and **mesh repair** (Kiri:Moto's Mesh:Tool is MIT).
 8. **Slicing in the browser** with Kiri:Moto (MIT), then straight to the G-code preview.
+9. **More enclosure features**: hinged and twist-lock lids, battery trays, fan and speaker guards (ideas from Genstrio, to be written fresh).
 
 ## Boolean operations and the transform gizmo (November 2026)
 
