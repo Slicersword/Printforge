@@ -84,7 +84,7 @@ registerKind('gimbalkey', {
     const eye = K.CrossSection.circle(6.2, 64).translate([0, topY]);
     const eyeHole = K.CrossSection.circle(p.holeD / 2, 48).translate([0, topY]);
     const frameWithEye = frame.union(eye).subtract(eyeHole);
-    const support = bridge.intersect(inner);
+    const support = bridge.intersect(outer);
     const base = frameWithEye.union(support).union(centre).extrude(p.baseH);
     return base.add(text.extrude(p.relief).translate([0, 0, p.baseH - 0.005]));
   },
