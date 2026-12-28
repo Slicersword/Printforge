@@ -1,7 +1,7 @@
 // Offline support and fast starts. The saved copy is used straight away, and a fresh copy is fetched in the background,
 // so a new upload shows up on the reload after next at the latest. Raise the number in CACHE with each release: the new
 // files are then downloaded together and used from the next reload.
-const CACHE = 'printforge-v24';
+const CACHE = 'printforge-v25';
 const SHELL = ['./', 'index.html', 'css/app.css', 'css/extras.css', 'manifest.webmanifest', 'assets/icon.svg', 'vendor/manifold.js', 'vendor/manifold.wasm',
   'js/main.js', 'js/kernel.js', 'js/math.js', 'js/scene.js', 'js/shapes.js', 'js/renderer.js', 'js/viewport.js', 'js/ui.js', 'js/io.js',
   'js/printers.js', 'js/generators.js', 'js/sketch.js', 'js/script.js', 'js/printprep.js', 'js/textshape.js', 'js/gcode.js', 'js/palette.js', 'js/makers.js', 'js/keychains.js', 'js/repair.js', 'js/tools.js', 'js/qr.js', 'js/studio.js', 'js/mold.js', 'js/cost.js', 'js/joints.js', 'js/pattern.js', 'js/enclosure.js', 'js/models.js', 'js/texture.js', 'js/templates.js', 'js/printlink.js', 'js/storage.js', 'js/fillet.js', 'js/motion.js', 'js/share.js', 'js/geo.js', 'js/geoops.js', 'js/worker.js'];
