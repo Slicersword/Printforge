@@ -18,9 +18,9 @@ const LAYOUT = sel('layout', 'Show', 'assembled', [['assembled', 'Assembled'], [
 const SCRIPT_FONTS = [['Pacifico, cursive', 'Pacifico (script)'], ['Great Vibes, cursive', 'Great Vibes (script)'], ['Lobster, cursive', 'Lobster'], ['Brush Script MT, cursive', 'Brush script']];
 const BLOCK_FONTS = [['Bebas Neue, sans-serif', 'Bebas Neue'], ['Anton, sans-serif', 'Anton'], ['Arial Black, Arial, sans-serif', 'Arial Black'], ['Righteous, sans-serif', 'Righteous'], ['Impact, sans-serif', 'Impact']];
 const isScript = (f) => /Pacifico|Vibes|Lobster|Brush/.test(f);
-const DECOR_FAMS = ['Pacifico', 'Great Vibes', 'Lobster', 'Bebas Neue', 'Anton', 'Righteous'];
-const DECOR_RE = /Pacifico|Great Vibes|Lobster|Bebas Neue|Anton|Righteous/;
-const DECOR_FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Pacifico&family=Bebas+Neue&family=Lobster&family=Great+Vibes&family=Anton&family=Righteous&display=swap';
+const DECOR_FAMS = ['Dangrek', 'Patua One', 'Pacifico', 'Great Vibes', 'Lobster', 'Bebas Neue', 'Anton', 'Righteous'];
+const DECOR_RE = /Dangrek|Patua One|Pacifico|Great Vibes|Lobster|Bebas Neue|Anton|Righteous/;
+const DECOR_FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Dangrek&family=Patua+One&family=Pacifico&family=Bebas+Neue&family=Lobster&family=Great+Vibes&family=Anton&family=Righteous&display=swap';
 
 /** Text as a 2D region, scaled so it is exactly `height` mm tall (or `width` wide if given), centred. */
 function textRegion(str, font, { height, width, maxWidth } = {}) {
@@ -440,7 +440,7 @@ export function install(app) {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = DECOR_FONTS_CSS; document.head.append(l);
     app._decorFonts = new Promise((res) => { l.onload = res; l.onerror = res; })
       .then(() => Promise.all(DECOR_FAMS.map((f) => document.fonts.load(`40px "${f}"`))))
-      .then(() => { dropCache((k) => /"font"|"initFont"|font\\"/.test(k)); clearDocCache(); app.scene.emit('change', { structure: true }); app.view?.redraw?.(); })
+      .then(() => { dropCache((k) => /"(font|initFont|topFont|nameFont|letterFont)"|font\\"/.test(k)); clearDocCache(); app.scene.emit('change', { structure: true }); app.view?.redraw?.(); })
       .catch(() => {});
     return app._decorFonts;
   };

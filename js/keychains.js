@@ -2,6 +2,7 @@
 import { registerKind } from './kernel.js';
 import { h, row, numField } from './ui.js';
 import { textLoops, FONTS } from './textshape.js';
+import { addSign } from './signs.js';
 
 const num = (key, label, def, min, max, step = 0.2) => ({ key, label, type: 'num', def, min, max, step, unit: 'mm' });
 // CrossSection boolean operations are exposed as static collection operations in Manifold.
@@ -65,6 +66,7 @@ registerKind('slidingkey', {
   },
 });
 
+// Older flat version, kept so projects saved with it still open.
 registerKind('gimbalkey', {
   label: 'Gimbal letter keychain',
   params: [
@@ -92,15 +94,11 @@ registerKind('gimbalkey', {
   },
 });
 
-function openMaker(app, kind) {
-  const sliding = kind === 'slidingkey';
-  const label = sliding ? 'Sliding name slot keychain' : 'Gimbal letter keychain';
+function openMaker(app) {
+  const label = 'Sliding name slot keychain';
   const state = {
-    text: sliding ? 'ALEX' : 'A', font: 'Arial Black, Arial, sans-serif',
-    size: sliding ? 14 : 28, bold: true, italic: false, spacing: 0,
-    width: sliding ? 42 : 30, maxTextHeight: sliding ? 18 : 25,
-    baseH: 3, relief: 1, holeD: 4.5,
-    ...(sliding ? { bodyH: 27, railH: 1.4, railW: 2, endGap: 2 } : { ringD: 44, ringW: 3.2, bridgeW: 3 }),
+    text: 'ALEX', font: 'Arial Black, Arial, sans-serif', size: 14, bold: true, italic: false, spacing: 0,
+    width: 42, maxTextHeight: 18, baseH: 3, relief: 1, holeD: 4.5, bodyH: 27, railH: 1.4, railW: 2, endGap: 2,
   };
   const name = h('input', { value: state.text, maxlength: 24, spellcheck: 'false', 'aria-label': 'Name or letter', oninput: e => { state.text = e.target.value; } });
   const font = h('select', { onchange: e => { state.font = e.target.value; } }, ...FONTS.map(([value, label]) => h('option', { value, selected: value === state.font }, label)));
@@ -111,28 +109,20 @@ function openMaker(app, kind) {
     row('Base thickness (mm)', numField(state.baseH, v => state.baseH = v, { min: 1.2, max: 8, step: 0.2 })),
     row('Raised text (mm)', numField(state.relief, v => state.relief = v, { min: 0.4, max: 4, step: 0.2 })),
     row('Keyring hole (mm)', numField(state.holeD, v => state.holeD = v, { min: 2, max: 8, step: 0.5 })),
-  ];
-  if (sliding) fields.push(
     row('Body height (mm)', numField(state.bodyH, v => state.bodyH = v, { min: 18, max: 44, step: 1 })),
     row('Guide rail height (mm)', numField(state.railH, v => state.railH = v, { min: 0.6, max: 3, step: 0.2 })),
-  );
-  else fields.push(
-    row('Outer ring diameter (mm)', numField(state.ringD, v => state.ringD = v, { min: 30, max: 70, step: 1 })),
-    row('Ring width (mm)', numField(state.ringW, v => state.ringW = v, { min: 1.5, max: 6, step: 0.2 })),
-  );
+  ];
   const foot = h('div', { class: 'modal-foot' },
     h('button', { class: 'btn', onclick: () => document.getElementById('modal').close() }, 'Cancel'),
     h('button', { class: 'btn primary', onclick: () => {
       if (!state.text.trim()) { app.toast('Enter a name or letter first.'); name.focus(); return; }
       document.getElementById('modal').close();
       app.setMode('design');
-      app.addShape(kind, { ...state }, { name: label + ': ' + state.text.trim() });
+      app.addShape('slidingkey', { ...state }, { name: label + ': ' + state.text.trim() });
     } }, 'Add to plate'));
   app.modal(label, h('div', { class: 'maker' },
     h('div', { class: 'maker-side' },
-      h('p', { class: 'note' }, sliding
-        ? 'A solid name tag with a recessed centre floor and raised guide rails. The lettering is part of the printable model.'
-        : 'A centre letter medallion supported by opposing pivots inside a circular gimbal frame. The ring and letter are one printable solid.'),
+      h('p', { class: 'note' }, 'A solid name tag with a recessed centre floor and raised guide rails. The lettering is part of the printable model.'),
       ...fields)), foot);
 }
 
@@ -141,13 +131,15 @@ export function install(app) {
     el.append(
       h('p', { class: 'note' }, 'Create editable, personalised keychains. Add a model to the plate, adjust its parameters in Properties, then export as 3MF or STL.'),
       h('div', { class: 'gen-list' },
-        h('button', { class: 'gen-btn', onclick: () => openMaker(app, 'slidingkey') },
-          h('b', {}, 'Sliding name slot keychain'), h('span', {}, 'Raised guide rails around a name on a solid recessed floor.')),
-        h('button', { class: 'gen-btn', onclick: () => openMaker(app, 'gimbalkey') },
-          h('b', {}, 'Gimbal letter keychain'), h('span', {}, 'A central letter medallion supported inside a circular outer frame.'))
+        h('button', { class: 'gen-btn', onclick: () => openMaker(app) },
+          h('span', { html: '<svg viewBox="0 0 32 32"><rect x="4" y="10" width="24" height="12" rx="4"/><path d="M8 13h16M8 19h16"/></svg>' }), h('b', {}, 'Sliding name slot keychain'), h('span', {}, 'Raised guide rails around a name on a solid recessed floor.')),
+        h('button', { class: 'gen-btn', onclick: () => addSign(app, 'spingimbal') },
+          h('span', { html: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7"/><path d="M4 16h5M23 16h5"/></svg>' }), h('b', {}, 'Gimbal letter keychain'), h('span', {}, 'A print-in-place spinning letter disc with a curved name, in three colours.')),
+        h('button', { class: 'gen-btn', onclick: () => addSign(app, 'lovebanner') },
+          h('span', { html: '<svg viewBox="0 0 32 32"><path d="M16 19C9 15 8 8 12 7c2 0 3 1 4 3 1-2 2-3 4-3 4 1 3 8-4 12z"/><path d="M4 27q12-7 24 0"/></svg>' }), h('b', {}, 'Love banner LED sign'), h('span', {}, 'Three hearts and a curved name banner as a light box.'))
       )
     );
   });
-  app.addAction({ label: 'Sliding name slot keychain', group: 'Personalised keychains', run: () => openMaker(app, 'slidingkey') });
-  app.addAction({ label: 'Gimbal letter keychain', group: 'Personalised keychains', run: () => openMaker(app, 'gimbalkey') });
+  app.addAction({ label: 'Sliding name slot keychain', group: 'Personalised keychains', run: () => openMaker(app) });
+  app.addAction({ label: 'Gimbal letter keychain', group: 'Personalised keychains', run: () => addSign(app, 'spingimbal') });
 }

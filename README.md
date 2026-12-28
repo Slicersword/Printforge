@@ -45,7 +45,7 @@ Any static server works (`npx serve`, nginx, Caddy, IIS).
 - **Measure** the distance between any two points.
 
 ### Generators
-Electronics enclosure (lip or screw lid, PCB standoffs, USB-C/Micro-USB/DC-jack cut-outs, vents), spur gear (straight, helical or herringbone involute teeth), Gridfinity-style bin, bolt and nut with real helical threads, vase for spiral/vase mode, knob with D-shaft, cable clip, and name tag/keyring. The **Keychains** tab also has a sliding name-slot keychain with raised guide rails and a gimbal letter keychain with a supported centre medallion. Both have editable text, font and print dimensions. Every value stays editable afterwards.
+Electronics enclosure (lip or screw lid, PCB standoffs, USB-C/Micro-USB/DC-jack cut-outs, vents), spur gear (straight, helical or herringbone involute teeth), Gridfinity-style bin, bolt and nut with real helical threads, vase for spiral/vase mode, knob with D-shaft, cable clip, and name tag/keyring. The **Keychains** tab also has a sliding name-slot keychain with raised guide rails, a print-in-place gimbal letter keychain whose letter disc spins (curved or straight name, honeycomb centre, three colours), and a Love banner LED sign (ribbed light box, three hearts, curved name banner). All have editable text, font and print dimensions. Every value stays editable afterwards.
 
 ### Enclosure Pro (Parts tab)
 A fuller electronics enclosure, ported from [Easy Enclosure](https://github.com/bruceborrett/easy-enclosure) (MIT) to PrintForge's geometry engine, with extras added.
@@ -215,6 +215,7 @@ js/joints.js            dovetails, hinge, bracket, hook, rack, threaded hole, ke
 js/pattern.js           grid and circle patterns
 js/enclosure.js         Enclosure Pro (a port of Easy Enclosure) and its editor
 js/generators.js        enclosure, gear, Gridfinity, threads, vase, knob, clip, tag
+js/signs.js             Love banner LED sign and spinning gimbal letter keychain
 js/sketch.js            sketch editor, extrude and revolve
 js/textshape.js         text and image tracing
 js/script.js            code models

@@ -105,7 +105,15 @@ export async function to3MF(parts, meta = {}) {
     for (let k = 0; k < t.length; k += 3) ts.push(`     <triangle v1="${t[k]}" v2="${t[k + 1]}" v3="${t[k + 2]}" />`);
     sb.push(ts.join('\n'), '\n    </triangles>\n   </mesh>\n  </object>\n');
   });
-  x += sb.join('') + ' </resources>\n <build>\n' + parts.map((p, i) => `  <item objectid="${i + 2}" />`).join('\n') + '\n </build>\n</model>\n';
+  // Parts that share a `group` become one object made of components, so slicers keep their relative positions.
+  const items = []; const groups = new Map();
+  parts.forEach((p, i) => { if (!p.group) items.push(i + 2); else (groups.get(p.group) || groups.set(p.group, []).get(p.group)).push(i); });
+  let next = parts.length + 2;
+  for (const list of groups.values()) {
+    sb.push(`  <object id="${next}" name="${esc(parts[list[0]].groupName || 'Assembly')}" type="model">\n   <components>\n${list.map((i) => `    <component objectid="${i + 2}" />`).join('\n')}\n   </components>\n  </object>\n`);
+    items.push(next++);
+  }
+  x += sb.join('') + ' </resources>\n <build>\n' + items.map((id) => `  <item objectid="${id}" />`).join('\n') + '\n </build>\n</model>\n';
   const ct = `<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>`;
   const rels = `<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`;
   const blob = await zip([{ name: '[Content_Types].xml', data: enc.encode(ct) }, { name: '_rels/.rels', data: enc.encode(rels) }, { name: '3D/3dmodel.model', data: enc.encode(x) }]);
@@ -176,7 +184,13 @@ async function parse3MF(buf, base) {
       const pid = o.getAttribute('pid'), pin = +(o.getAttribute('pindex') || 0);
       objects[o.getAttribute('id')] = { name: o.getAttribute('name') || base, v: new Float32Array(v), t: new Uint32Array(t), color: pid && colors[pid] ? colors[pid][pin] : undefined };
     });
-    const items = [...xml.querySelectorAll('build > item')];
+    // Expand assemblies (objects made of components) back into their meshes.
+    const assemblies = {};
+    xml.querySelectorAll('object').forEach((o) => { const c = [...o.querySelectorAll('component')]; if (c.length) assemblies[o.getAttribute('id')] = c.map((e) => e.getAttribute('objectid')); });
+    const items = [...xml.querySelectorAll('build > item')].flatMap((it) => {
+      const ids = assemblies[it.getAttribute('objectid')];
+      return ids ? ids.map((id) => ({ getAttribute: (k) => (k === 'objectid' ? id : it.getAttribute(k)) })) : [it];
+    });
     if (!items.length) Object.values(objects).forEach((o) => out.push(o));
     for (const it of items) {
       const o = objects[it.getAttribute('objectid')]; if (!o) continue;

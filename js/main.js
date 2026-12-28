@@ -374,7 +374,8 @@ class App {
     const s = this.scene; const parts = [];
     for (const o of s.objects) {
       if (o.visible === false || o.hole) continue; if (onlySel && !s.selection.has(o.id)) continue;
-      try { const w = worldManifold(o); const m = w.getMesh(); parts.push({ name: o.name, color: o.color, v: xyzOnly(m), t: new Uint32Array(m.triVerts), man: w }); }
+      try { const w = worldManifold(o); const m = w.getMesh(); const piece = o.type === 'shape' && o.link ? kindDef(o.kind)?.piece?.(o.params) : null;
+        parts.push({ group: piece ? `${o.link}:${piece}` : null, groupName: piece ? o.name.split('·')[0].trim() + (['shell', 'back', 'front', 'heart'].includes(piece) ? ` · ${piece}` : '') : null, name: o.name, color: o.color, v: xyzOnly(m), t: new Uint32Array(m.triVerts), man: w }); }
       catch (e) { this.toast(`${o.name}: ${e.message}`); }
     }
     return parts;
@@ -644,7 +645,7 @@ window.printforge = app;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); if (window.printforge) window.printforge.installPrompt = e; else window.__pfInstall = e; });
 // The AI feature was removed: clear any API keys an earlier version saved in this browser.
 try { for (const k of Object.keys(localStorage)) if (k.startsWith('printforge.ai')) localStorage.removeItem(k); } catch { /* storage unavailable */ }
-const mods = await Promise.allSettled([import('./generators.js'), import('./sketch.js'), import('./script.js'), import('./printprep.js'), import('./textshape.js'), import('./gcode.js'), import('./palette.js'), import('./makers.js'), import('./keychains.js'), import('./tools.js'), import('./studio.js'), import('./mold.js'), import('./models.js'), import('./texture.js'), import('./templates.js'), import('./printlink.js')]);
+const mods = await Promise.allSettled([import('./generators.js'), import('./sketch.js'), import('./script.js'), import('./printprep.js'), import('./textshape.js'), import('./gcode.js'), import('./palette.js'), import('./makers.js'), import('./keychains.js'), import('./signs.js'), import('./tools.js'), import('./studio.js'), import('./mold.js'), import('./models.js'), import('./texture.js'), import('./templates.js'), import('./printlink.js')]);
 for (const m of mods) if (m.status === 'fulfilled' && m.value.install) app.plugins.push(m.value.install);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !navigator.webdriver) navigator.serviceWorker.register('sw.js').catch(() => {});
 app.start().catch((e) => { document.getElementById('loading').innerHTML = `<p style="max-width:420px;text-align:center">PrintForge could not start: ${e.message}. Use a current Chrome, Edge, Firefox or Safari, and open the page through a web server (GitHub Pages works).</p>`; console.error(e); });
