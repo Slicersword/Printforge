@@ -4,6 +4,8 @@ import { h, row, numField } from './ui.js';
 import { textLoops, FONTS } from './textshape.js';
 
 const num = (key, label, def, min, max, step = 0.2) => ({ key, label, type: 'num', def, min, max, step, unit: 'mm' });
+// CrossSection boolean operations are exposed as static collection operations in Manifold.
+const unionSections = (K, sections) => K.CrossSection.union(sections);
 const rounded = (K, w, h, r) => {
   r = Math.max(0, Math.min(r, w / 2 - 0.01, h / 2 - 0.01));
   return r < 0.05 ? K.CrossSection.square([w, h], true) : K.CrossSection.square([w - 2 * r, h - 2 * r], true).offset(r, 'Round', 2, 32);
@@ -49,7 +51,7 @@ registerKind('slidingkey', {
     const body = rounded(K, W, H, Math.min(6, H / 3));
     const eye = K.CrossSection.circle(6.2, 64).translate([loopX, 0]);
     const hole = K.CrossSection.circle(p.holeD / 2, 48).translate([loopX, 0]);
-    let base = K.CrossSection.union([body, eye]).subtract(hole).extrude(p.baseH);
+    let base = unionSections(K, [body, eye]).subtract(hole).extrude(p.baseH);
     // Two raised rails form a real channel. The name sits on the floor, not as a floating insert.
     const railLen = W - 2 * p.endGap;
     const railY = H / 2 - p.railW / 2 - 1.5;
@@ -83,9 +85,9 @@ registerKind('gimbalkey', {
     const topY = R + 5.2;
     const eye = K.CrossSection.circle(6.2, 64).translate([0, topY]);
     const eyeHole = K.CrossSection.circle(p.holeD / 2, 48).translate([0, topY]);
-    const frameWithEye = K.CrossSection.union([frame, eye]).subtract(eyeHole);
+    const frameWithEye = unionSections(K, [frame, eye]).subtract(eyeHole);
     const support = bridge.intersect(outer);
-    const base = K.CrossSection.union([frameWithEye, support, centre]).extrude(p.baseH);
+    const base = unionSections(K, [frameWithEye, support, centre]).extrude(p.baseH);
     return base.add(text.extrude(p.relief).translate([0, 0, p.baseH - 0.005]));
   },
 });
