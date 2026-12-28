@@ -49,7 +49,7 @@ registerKind('slidingkey', {
     const body = rounded(K, W, H, Math.min(6, H / 3));
     const eye = K.CrossSection.circle(6.2, 64).translate([loopX, 0]);
     const hole = K.CrossSection.circle(p.holeD / 2, 48).translate([loopX, 0]);
-    let base = body.union(eye).subtract(hole).extrude(p.baseH);
+    let base = K.CrossSection.union([body, eye]).subtract(hole).extrude(p.baseH);
     // Two raised rails form a real channel. The name sits on the floor, not as a floating insert.
     const railLen = W - 2 * p.endGap;
     const railY = H / 2 - p.railW / 2 - 1.5;
@@ -83,9 +83,9 @@ registerKind('gimbalkey', {
     const topY = R + 5.2;
     const eye = K.CrossSection.circle(6.2, 64).translate([0, topY]);
     const eyeHole = K.CrossSection.circle(p.holeD / 2, 48).translate([0, topY]);
-    const frameWithEye = frame.union(eye).subtract(eyeHole);
+    const frameWithEye = K.CrossSection.union([frame, eye]).subtract(eyeHole);
     const support = bridge.intersect(outer);
-    const base = frameWithEye.union(support).union(centre).extrude(p.baseH);
+    const base = K.CrossSection.union([frameWithEye, support, centre]).extrude(p.baseH);
     return base.add(text.extrude(p.relief).translate([0, 0, p.baseH - 0.005]));
   },
 });
