@@ -45,7 +45,7 @@ Any static server works (`npx serve`, nginx, Caddy, IIS).
 - **Measure** the distance between any two points.
 
 ### Generators
-Electronics enclosure (lip or screw lid, PCB standoffs, USB-C/Micro-USB/DC-jack cut-outs, vents), spur gear (straight, helical or herringbone involute teeth), Gridfinity-style bin, bolt and nut with real helical threads, vase for spiral/vase mode, knob with D-shaft, cable clip, and name tag/keyring. Every value stays editable afterwards.
+Electronics enclosure (lip or screw lid, PCB standoffs, USB-C/Micro-USB/DC-jack cut-outs, vents), spur gear (straight, helical or herringbone involute teeth), Gridfinity-style bin, bolt and nut with real helical threads, vase for spiral/vase mode, knob with D-shaft, cable clip, and name tag/keyring. The **Keychains** tab also has a sliding name-slot keychain with raised guide rails and a gimbal letter keychain with a supported centre medallion. Both have editable text, font and print dimensions. Every value stays editable afterwards.
 
 ### Enclosure Pro (Parts tab)
 A fuller electronics enclosure, ported from [Easy Enclosure](https://github.com/bruceborrett/easy-enclosure) (MIT) to PrintForge's geometry engine, with extras added.
