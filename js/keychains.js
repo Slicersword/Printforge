@@ -1,67 +1,151 @@
-// Dedicated personalised keychain makers.
+// Personalised, fully parametric keychain generators.
 import { registerKind } from './kernel.js';
 import { h, row, numField } from './ui.js';
-import { textLoops } from './textshape.js';
+import { textLoops, FONTS } from './textshape.js';
 
-const n = (key, label, def, min, max, step = 0.2) => ({ key, label, type: 'num', def, min, max, step, unit: 'mm' });
-const rounded = (K, w, h, r) => K.CrossSection.square([w - 2*r, h - 2*r], true).offset(r, 'Round', 2, 32);
-const textRegion = (p, K) => { const cs = K.CrossSection.ofPolygons(p.loops, 'EvenOdd'); const b = cs.bounds(); const width = b.max[0]-b.min[0]; if (!(width > 0)) throw new Error('Enter a name first.'); const s = p.width / width; return cs.translate([-(b.min[0]+b.max[0])/2, -(b.min[1]+b.max[1])/2]).scale([s,s]); };
+const num = (key, label, def, min, max, step = 0.2) => ({ key, label, type: 'num', def, min, max, step, unit: 'mm' });
+const rounded = (K, w, h, r) => {
+  r = Math.max(0, Math.min(r, w / 2 - 0.01, h / 2 - 0.01));
+  return r < 0.05 ? K.CrossSection.square([w, h], true) : K.CrossSection.square([w - 2 * r, h - 2 * r], true).offset(r, 'Round', 2, 32);
+};
+const centredText = (p, K) => {
+  const loops = textLoops({ text: p.text || 'NAME', font: p.font, size: p.size, bold: p.bold, italic: p.italic, spacing: p.spacing, lineGap: 1.15, align: 'center' });
+  if (!loops.length) throw new Error('Enter at least one printable character.');
+  const cs = K.CrossSection.ofPolygons(loops, 'EvenOdd');
+  const b = cs.bounds(), w = b.max[0] - b.min[0], h = b.max[1] - b.min[1];
+  if (!(w > 0 && h > 0)) throw new Error('The selected text could not be converted to printable outlines.');
+  const scale = Math.min(p.width / w, p.maxTextHeight / h);
+  return cs.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2]).scale([scale, scale]);
+};
+const common = [
+  { key: 'text', label: 'Name / letter', type: 'text', def: 'ALEX' },
+  { key: 'font', label: 'Font', type: 'select', def: 'Arial Black, Arial, sans-serif', options: FONTS },
+  num('size', 'Text size', 14, 5, 60, 0.5),
+  { key: 'bold', label: 'Bold', type: 'bool', def: true },
+  { key: 'italic', label: 'Italic', type: 'bool', def: false },
+  num('spacing', 'Letter spacing', 0, -2, 8, 0.1),
+  num('width', 'Maximum text width', 42, 12, 90, 1),
+  num('maxTextHeight', 'Maximum text height', 18, 6, 45, 1),
+  num('baseH', 'Base thickness', 3, 1.2, 8, 0.2),
+  num('relief', 'Raised text height', 1, 0.4, 4, 0.2),
+  num('holeD', 'Keyring hole diameter', 4.5, 2, 8, 0.5),
+];
 
 registerKind('slidingkey', {
   label: 'Sliding name slot keychain',
-  params: [n('width','Name width',38,12,90,1), n('height','Body height',22,14,40,1), n('baseH','Base thickness',3,1.2,8,0.2), n('relief','Name height',1.2,0.4,4,0.2), n('wall','Slot border',2.2,1,5,0.2), n('holeD','Keyring hole',4.5,2,8,0.5)],
-  build: (p,K) => {
-    const text = textRegion(p,K), b = text.bounds(), tw=b.max[0]-b.min[0], th=b.max[1]-b.min[1];
-    const W=Math.max(p.width+2*p.wall+10,tw+2*p.wall+10), H=Math.max(p.height,th+2*p.wall+4);
-    const outer=rounded(K,W+12,H+8,Math.min(9,(H+8)/2));
-    const slot=rounded(K,W,H,Math.max(1,Math.min(7,H/2-0.1)));
-    const tab=K.CrossSection.circle(6.5,48).translate([W/2+6,0]);
-    const ring=tab.subtract(K.CrossSection.circle(p.holeD/2,40).translate([W/2+6,0]));
-    const body=outer.union(ring).subtract(slot).extrude(p.baseH);
-    const inset=slot.offset(-0.7,'Round',2,24).extrude(0.35).translate([0,0,p.baseH-0.35]);
-    return body.subtract(inset).add(text.extrude(p.relief).translate([0,0,p.baseH-0.01]));
-  }
+  params: [
+    ...common,
+    num('bodyH', 'Body height', 27, 18, 44, 1),
+    num('railH', 'Guide rail height', 1.4, 0.6, 3, 0.2),
+    num('railW', 'Guide rail width', 2, 1, 4, 0.2),
+    num('endGap', 'End clearance', 2, 1, 5, 0.2),
+  ],
+  build: (p, K) => {
+    const text = centredText(p, K);
+    const tb = text.bounds(), tw = tb.max[0] - tb.min[0], th = tb.max[1] - tb.min[1];
+    const H = Math.max(p.bodyH, th + 2 * p.railW + 6);
+    const W = Math.max(p.width + 14, tw + 2 * p.endGap + 12);
+    const loopX = W / 2 + 6;
+    const body = rounded(K, W, H, Math.min(6, H / 3));
+    const eye = K.CrossSection.circle(6.2, 64).translate([loopX, 0]);
+    const hole = K.CrossSection.circle(p.holeD / 2, 48).translate([loopX, 0]);
+    let base = body.union(eye).subtract(hole).extrude(p.baseH);
+    // Two raised rails form a real channel. The name sits on the floor, not as a floating insert.
+    const railLen = W - 2 * p.endGap;
+    const railY = H / 2 - p.railW / 2 - 1.5;
+    for (const sy of [-1, 1]) {
+      const rail = K.CrossSection.square([railLen, p.railW], true)
+        .translate([0, sy * railY]).extrude(p.railH).translate([0, 0, p.baseH - 0.01]);
+      base = base.add(rail);
+    }
+    const name = text.extrude(p.relief).translate([0, 0, p.baseH - 0.005]);
+    return base.add(name);
+  },
 });
 
 registerKind('gimbalkey', {
   label: 'Gimbal letter keychain',
-  params: [n('width','Name width',48,15,100,1), n('baseH','Base thickness',3,1.2,8,0.2), n('relief','Name height',1.4,0.4,4,0.2), n('wall','Medallion rim',2.4,1,5,0.2), n('holeD','Keyring hole',4.5,2,8,0.5)],
-  build: (p,K) => {
-    const text=textRegion(p,K), b=text.bounds(), tw=b.max[0]-b.min[0], th=b.max[1]-b.min[1];
-    const R=Math.max(11,Math.min(18,tw*0.24)), cy=th/2+R+7, W=Math.max(tw+12,2*R+2*p.wall+8), H=th+2*R+18;
-    const med=K.CrossSection.circle(R+p.wall,96).translate([0,cy]);
-    const loop=K.CrossSection.circle(6.5,48).translate([0,cy+R+p.wall+2]).subtract(K.CrossSection.circle(p.holeD/2,40).translate([0,cy+R+p.wall+2]));
-    const plate=rounded(K,W,H,8).union(med).union(loop);
-    const rim=med.subtract(K.CrossSection.circle(R,96).translate([0,cy]));
-    const inner=K.CrossSection.circle(R,96).translate([0,cy]).extrude(0.45).translate([0,0,p.baseH-0.45]);
-    const name=text.translate([0,-cy/2-2]).extrude(p.relief).translate([0,0,p.baseH-0.01]);
-    return plate.extrude(p.baseH).subtract(inner).add(rim.extrude(0.8).translate([0,0,p.baseH-0.01])).add(name);
-  }
+  params: [
+    ...common,
+    num('ringD', 'Outer gimbal diameter', 44, 30, 70, 1),
+    num('ringW', 'Gimbal ring width', 3.2, 1.5, 6, 0.2),
+    num('bridgeW', 'Pivot bridge width', 3, 1.5, 6, 0.2),
+  ],
+  build: (p, K) => {
+    const text = centredText(p, K);
+    const R = p.ringD / 2, innerR = R - p.ringW;
+    const inner = K.CrossSection.circle(innerR, 96);
+    const outer = K.CrossSection.circle(R, 96);
+    const frame = outer.subtract(inner);
+    // A pair of opposing pivot bridges supports the centre medallion inside the outer ring.
+    const bridge = K.CrossSection.square([2 * R, p.bridgeW], true);
+    const centre = K.CrossSection.circle(Math.max(9, innerR - 1), 96);
+    const topY = R + 6.5;
+    const eye = K.CrossSection.circle(6.2, 64).translate([0, topY]);
+    const eyeHole = K.CrossSection.circle(p.holeD / 2, 48).translate([0, topY]);
+    const frameWithEye = frame.union(eye).subtract(eyeHole);
+    const support = bridge.intersect(inner);
+    const base = frameWithEye.union(support).union(centre).extrude(p.baseH);
+    return base.add(text.extrude(p.relief).translate([0, 0, p.baseH - 0.005]));
+  },
 });
 
-function openKeychain(app, kind) {
-  const isSlot=kind==='slidingkey', label=isSlot?'Sliding name slot keychain':'Gimbal letter keychain';
-  const st={name:'HUNTER',font:'Arial Black, Arial, sans-serif',size:20,width:isSlot?38:48,bold:true,italic:false,baseH:3,relief:1.2,wall:2.2,holeD:4.5};
-  const preview=h('p',{class:'note'},'Enter a name and choose a font. The generated part remains editable and can be exported as 3MF.');
-  const name=h('input',{value:st.name,oninput:e=>st.name=e.target.value,maxLength:20});
-  const font=h('select',{onchange:e=>st.font=e.target.value},...['Arial Black, Arial, sans-serif','Impact, sans-serif','Georgia, serif','Trebuchet MS, sans-serif','Courier New, monospace'].map(f=>h('option',{value:f},f)));
-  const add=()=>{
-    const loops=textLoops({text:st.name||'NAME',font:st.font,size:st.size,bold:st.bold,italic:st.italic,spacing:0.5,lineGap:1.15,align:'center'});
-    if(!loops.length){preview.textContent='Enter a printable name.';return;}
-    const params={width:st.width,loops,baseH:st.baseH,relief:st.relief,wall:st.wall,holeD:st.holeD,height:22};
-    d.close();app.setMode('design');app.addShape(kind,params,{name:label+': '+st.name});
+function openMaker(app, kind) {
+  const sliding = kind === 'slidingkey';
+  const label = sliding ? 'Sliding name slot keychain' : 'Gimbal letter keychain';
+  const state = {
+    text: sliding ? 'ALEX' : 'A', font: 'Arial Black, Arial, sans-serif',
+    size: sliding ? 14 : 28, bold: true, italic: false, spacing: 0,
+    width: sliding ? 42 : 30, maxTextHeight: sliding ? 18 : 25,
+    baseH: 3, relief: 1, holeD: 4.5,
+    ...(sliding ? { bodyH: 27, railH: 1.4, railW: 2, endGap: 2 } : { ringD: 44, ringW: 3.2, bridgeW: 3 }),
   };
-  const d=app.modal(label,h('div',{class:'maker'},h('div',{},preview),h('div',{class:'maker-side'},h('p',{class:'note'},'Personalise the lettering and keychain dimensions.'),row('Name',name),row('Font',font),row('Name width (mm)',numField(st.width,v=>st.width=v,{min:12,max:100})),row('Base thickness (mm)',numField(st.baseH,v=>st.baseH=v,{min:1.2,max:8,step:0.2})),row('Raised text (mm)',numField(st.relief,v=>st.relief=v,{min:0.4,max:4,step:0.2})),row('Keyring hole (mm)',numField(st.holeD,v=>st.holeD=v,{min:2,max:8,step:0.5})))),h('div',{class:'modal-foot'},h('button',{class:'btn',onclick:()=>d.close()},'Cancel'),h('button',{class:'btn primary',onclick:add},'Add to plate')));
-  d.classList.add('wide');
+  const name = h('input', { value: state.text, maxlength: 24, spellcheck: 'false', 'aria-label': 'Name or letter', oninput: e => { state.text = e.target.value; } });
+  const font = h('select', { onchange: e => { state.font = e.target.value; } }, ...FONTS.map(([value, label]) => h('option', { value, selected: value === state.font }, label)));
+  const fields = [
+    row('Name / letter', name), row('Font', font),
+    row('Text width (mm)', numField(state.width, v => state.width = v, { min: 12, max: 90, step: 1 })),
+    row('Text height (mm)', numField(state.maxTextHeight, v => state.maxTextHeight = v, { min: 6, max: 45, step: 1 })),
+    row('Base thickness (mm)', numField(state.baseH, v => state.baseH = v, { min: 1.2, max: 8, step: 0.2 })),
+    row('Raised text (mm)', numField(state.relief, v => state.relief = v, { min: 0.4, max: 4, step: 0.2 })),
+    row('Keyring hole (mm)', numField(state.holeD, v => state.holeD = v, { min: 2, max: 8, step: 0.5 })),
+  ];
+  if (sliding) fields.push(
+    row('Body height (mm)', numField(state.bodyH, v => state.bodyH = v, { min: 18, max: 44, step: 1 })),
+    row('Guide rail height (mm)', numField(state.railH, v => state.railH = v, { min: 0.6, max: 3, step: 0.2 })),
+  );
+  else fields.push(
+    row('Outer ring diameter (mm)', numField(state.ringD, v => state.ringD = v, { min: 30, max: 70, step: 1 })),
+    row('Ring width (mm)', numField(state.ringW, v => state.ringW = v, { min: 1.5, max: 6, step: 0.2 })),
+  );
+  const foot = h('div', { class: 'modal-foot' },
+    h('button', { class: 'btn', onclick: () => document.getElementById('modal').close() }, 'Cancel'),
+    h('button', { class: 'btn primary', onclick: () => {
+      if (!state.text.trim()) { app.toast('Enter a name or letter first.'); name.focus(); return; }
+      document.getElementById('modal').close();
+      app.setMode('design');
+      app.addShape(kind, { ...state }, { name: label + ': ' + state.text.trim() });
+    } }, 'Add to plate'));
+  app.modal(label, h('div', { class: 'maker' },
+    h('div', { class: 'maker-side' },
+      h('p', { class: 'note' }, sliding
+        ? 'A solid name tag with a recessed centre floor and raised guide rails. The lettering is part of the printable model.'
+        : 'A centre letter medallion supported by opposing pivots inside a circular gimbal frame. The ring and letter are one printable solid.'),
+      ...fields)), foot);
 }
 
 export function install(app) {
-  app.library.addTab('keychains','Keychains',el=>{
-    el.append(h('p',{class:'note'},'Create personalised, parametric keychains with raised lettering and integrated keyring holes. Export using the main 3MF button.'));
-    el.append(h('div',{class:'gen-list'},
-      h('button',{class:'gen-btn',onclick:()=>openKeychain(app,'slidingkey')},h('b',{},'Sliding name slot keychain'),h('span',{},'Recessed name channel with raised lettering.')),
-      h('button',{class:'gen-btn',onclick:()=>openKeychain(app,'gimbalkey')},h('b',{},'Gimbal letter keychain'),h('span',{},'Round medallion with a raised custom name.'))));
+  app.library.addTab('keychains', 'Keychains', el => {
+    el.append(
+      h('p', { class: 'note' }, 'Create editable, personalised keychains. Add a model to the plate, adjust its parameters in Properties, then export as 3MF or STL.'),
+      h('div', { class: 'gen-list' },
+        h('button', { class: 'gen-btn', onclick: () => openMaker(app, 'slidingkey') },
+          h('b', {}, 'Sliding name slot keychain'), h('span', {}, 'Raised guide rails around a name on a solid recessed floor.')),
+        h('button', { class: 'gen-btn', onclick: () => openMaker(app, 'gimbalkey') },
+          h('b', {}, 'Gimbal letter keychain'), h('span', {}, 'A central letter medallion supported inside a circular outer frame.'))
+      )
+    );
   });
-  app.addAction({label:'Sliding name slot keychain',group:'Personalised keychains',run:()=>openKeychain(app,'slidingkey')});
-  app.addAction({label:'Gimbal letter keychain',group:'Personalised keychains',run:()=>openKeychain(app,'gimbalkey')});
+  app.addAction({ label: 'Sliding name slot keychain', group: 'Personalised keychains', run: () => openMaker(app, 'slidingkey') });
+  app.addAction({ label: 'Gimbal letter keychain', group: 'Personalised keychains', run: () => openMaker(app, 'gimbalkey') });
 }
