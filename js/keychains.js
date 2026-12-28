@@ -80,7 +80,7 @@ registerKind('gimbalkey', {
     // A pair of opposing pivot bridges supports the centre medallion inside the outer ring.
     const bridge = K.CrossSection.square([2 * R, p.bridgeW], true);
     const centre = K.CrossSection.circle(Math.max(9, innerR - 1), 96);
-    const topY = R + 6.5;
+    const topY = R + 5.2;
     const eye = K.CrossSection.circle(6.2, 64).translate([0, topY]);
     const eyeHole = K.CrossSection.circle(p.holeD / 2, 48).translate([0, topY]);
     const frameWithEye = frame.union(eye).subtract(eyeHole);
